@@ -1,0 +1,18 @@
+Feature,Importance
+Density_Time,0.19948107
+Length_BD2,0.17803556
+"Composite Density, g/cc",0.17007431
+"Span Length, mm",0.16931422
+Length_over_D,0.060499795
+B(mm),0.060161464
+Time (minutes),0.049002554
+Density_Temp,0.04155929
+Temp_Time,0.027901882
+Length_over_B,0.013246925
+B_D_Product,0.009176363
+Temperature (Celsius),0.008400946
+Length_D_squared,0.00455902
+Inverse_BD2,0.0036083434
+B_over_D,0.0022308023
+D(mm),0.0014242649
+D_squared,0.0013231961
