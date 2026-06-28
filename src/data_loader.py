@@ -1,100 +1,58 @@
 import pandas as pd
 
 
-# =====================================================
-# LOAD + CLEAN DATA
-# =====================================================
+
 
 def load_data():
 
-    # =================================================
-    # LOAD EXCEL
-    # =================================================
+
 
     path = "data/raw/data'.xlsx"
 
     df = pd.read_excel(path)
 
-    # =================================================
-    # REMOVE EXTRA SPACES FROM COLUMN NAMES
-    # =================================================
+
 
     df.columns = df.columns.str.strip()
 
-    # =================================================
-    # PRINT BASIC INFO
-    # =================================================
 
-    print("\n===== RAW DATA =====")
+
+    print("\n=RAW DATA=")
     print(df.head())
 
-    print("\n===== DATA INFO =====")
+    print("\n=DATA INFO=")
     print(df.info())
 
-    # =================================================
-    # REMOVE UNUSED COLUMNS
-    # =================================================
+    
 
     df = df.drop(
-        columns=[
-            'S.No'
-        ],
+        columns=['S.No'],
         errors='ignore'
     )
 
-    # =================================================
-    # HANDLE BEND TYPE
-    # =================================================
-
-    # Convert categorical bend type into numbers
-
+    
     if 'Bend Type' in df.columns:
 
-        df['Bend Type'] = (
-            df['Bend Type']
-            .astype(str)
-            .str.strip()
-            .str.lower()
+        df['Bend Type'] = pd.to_numeric(
+            df['Bend Type'],
+            errors='coerce'
         )
 
-        bend_mapping = {
-
-            '3-point': 0,
-            '3 point': 0,
-            'three point': 0,
-
-            '4-point': 1,
-            '4 point': 1,
-            'four point': 1
-
-        }
-
-        df['Bend Type'] = (
-            df['Bend Type']
-            .map(bend_mapping)
-        )
-
-        # Fill unknown values safely
-        df['Bend Type'] = (
-            df['Bend Type']
-            .fillna(0)
-        )
-
-    # =================================================
-    # CONVERT NUMERIC COLUMNS
-    # =================================================
+   
 
     numeric_columns = [
 
-    'Temperature (Celsius)',
-    'Time (minutes)',
-    'B(mm)',
-    'D(mm)',
-    'Span Length, mm',
-    'Composite Density, g/cc',
-    'Ramp rate, mm/min',
-    'Strength, Mpa'
-   ]
+        'Temperature (Celsius)',
+        'Time (minutes)',
+        'B(mm)',
+        'D(mm)',
+        'Span Length, mm',
+        'Composite Density, g/cc',
+        'Ramp rate, mm/min',
+        'Bend Type',
+        'Strength, Mpa'
+
+    ]
 
     for col in numeric_columns:
 
@@ -105,27 +63,49 @@ def load_data():
                 errors='coerce'
             )
 
-    # =================================================
-    # REMOVE MISSING VALUES
-    # =================================================
+    
 
     df = df.drop_duplicates()
     df = df.dropna()
 
-    # =================================================
-    # RESET INDEX
-    # =================================================
+    
+
+    if 'Bend Type' in df.columns:
+
+        df['Bend Type'] = df['Bend Type'].astype(int)
+
+    
 
     df = df.reset_index(drop=True)
 
-    # =================================================
-    # FINAL CHECK
-    # =================================================
+    
 
     print("\n===== CLEANED DATA =====")
     print(df.head())
 
     print("\n===== FINAL SHAPE =====")
     print(df.shape)
+
+    print("\n===== COLUMN DTYPES =====")
+    print(df.dtypes)
+
+    print("\n===== UNIQUE RAMP RATES =====")
+    print(
+        sorted(
+            df['Ramp rate, mm/min'].unique()
+        )
+    )
+
+    print("\n===== BEND TYPE VALUES =====")
+    print(
+        sorted(
+            df['Bend Type'].unique()
+        )
+    )
+
+    print("\n===== BEND TYPE DTYPE =====")
+    print(
+        df['Bend Type'].dtype
+    )
 
     return df

@@ -1,6 +1,8 @@
 from sklearn.model_selection import (
     train_test_split,
     KFold,
+    GroupKFold,
+    GroupShuffleSplit,
     cross_val_score
 )
 
@@ -20,7 +22,101 @@ from src.data_loader import load_data
 from src.train import get_models
 from src.feature_analysis import analyze_feature_importance
 
+# =====================================================
+# DATASET AUDIT
+# =====================================================
 
+def audit_dataset(df):
+
+    print("\n===== DATASET AUDIT =====")
+
+    feature_cols = [
+        'Temperature (Celsius)',
+        'Time (minutes)',
+        'B(mm)',
+        'D(mm)',
+        'Span Length, mm',
+        'Composite Density, g/cc',
+        'Ramp rate, mm/min',
+        'Bend Type'
+    ]
+
+    print(f"Total rows: {len(df)}")
+
+    unique_configs = (
+        df[feature_cols]
+        .drop_duplicates()
+        .shape[0]
+    )
+
+    print(
+        f"Unique configurations: "
+        f"{unique_configs}"
+    )
+
+    duplicate_rows = (
+        df[feature_cols]
+        .duplicated()
+        .sum()
+    )
+
+    print(
+        f"Duplicate feature rows: "
+        f"{duplicate_rows}"
+    )
+
+    config_sizes = (
+        df.groupby(feature_cols)
+        .size()
+    )
+
+    print(
+        "\nReplicates per configuration:"
+    )
+
+    print(
+        config_sizes.describe()
+    )
+
+    strength_variation = (
+        df.groupby(feature_cols)
+        ['Strength, Mpa']
+        .nunique()
+    )
+
+    multiple_strengths = (
+        strength_variation > 1
+    ).sum()
+
+    print(
+        f"\nConfigurations with "
+        f"multiple strengths: "
+        f"{multiple_strengths}"
+    )
+
+    print("\nStrength statistics:")
+
+    print(
+        df['Strength, Mpa']
+        .describe()
+    )
+
+    print(
+        "\nUnique strength values:"
+    )
+
+    print(
+        df['Strength, Mpa']
+        .nunique()
+    )
+
+    df["config_id"] = (
+        df[feature_cols]
+        .astype(str)
+        .agg("_".join, axis=1)
+    )
+
+    return df
 # =====================================================
 # TRAIN + EVALUATE
 # =====================================================
@@ -31,11 +127,16 @@ def train_and_evaluate(
         target_name
 ):
 
-    feature_columns = list(X.columns)
+    feature_columns = list(X.drop(columns=["config_id"]).columns)
 
-    scaler = StandardScaler()
+    groups = X["config_id"]
 
-    X_scaled = scaler.fit_transform(X)
+    X_model = X.drop(
+        columns=["config_id"]
+    )
+
+    X_scaled = X_model.copy()
+    scaler = None
 
     models = get_models()
 
@@ -46,11 +147,12 @@ def train_and_evaluate(
 
     print(f"\n===== Predicting {target_name} =====")
 
-    cv = KFold(
-        n_splits=3,
-        shuffle=True,
-        random_state=42
+    cv = GroupKFold(
+        n_splits=5
     )
+
+
+    
 
     for name, model in models.items():
 
@@ -63,6 +165,7 @@ def train_and_evaluate(
                 y,
 
                 cv=cv,
+                groups=groups,
                 scoring='r2'
 
             )
@@ -78,6 +181,7 @@ def train_and_evaluate(
                 f"{name}: "
                 f"CV R² = {mean_score * 100:.2f}%"
             )
+
 
             if mean_score > best_score:
 
@@ -100,15 +204,22 @@ def train_and_evaluate(
         f"{best_score * 100:.2f}%"
     )
 
-    X_train, X_test, y_train, y_test = train_test_split(
 
-        X_scaled,
-        y,
-
+    gss = GroupShuffleSplit(
+        n_splits=1,
         test_size=0.2,
         random_state=42
-
     )
+
+    train_idx, test_idx = next(
+        gss.split(X_scaled, y, groups)
+    )
+
+    X_train = X_scaled.iloc[train_idx]
+    X_test = X_scaled.iloc[test_idx]
+
+    y_train = y.iloc[train_idx]
+    y_test = y.iloc[test_idx]
 
     best_model.fit(
         X_train,
@@ -150,6 +261,8 @@ def train_and_evaluate(
 
     try:
 
+        from src.explainability import shap_analysis
+
         analyze_feature_importance(
 
             best_model,
@@ -158,6 +271,12 @@ def train_and_evaluate(
             feature_columns,
             target_name
 
+        )
+
+        shap_analysis(
+            best_model,
+            X_test,
+            feature_columns
         )
 
     except Exception as e:
@@ -183,12 +302,11 @@ def train_and_evaluate(
 
     )
 
-    joblib.dump(
-
-        scaler,
-        f"models/{target_name}_scaler.pkl"
-
-    )
+    if scaler is not None:
+        joblib.dump(
+            scaler,
+            f"models/{target_name}_scaler.pkl"
+        )
 
     joblib.dump(
 
@@ -241,6 +359,7 @@ def main():
     )
 
     df = load_data()
+    df = audit_dataset(df)
 
     print(
         "\n===== FEATURE ENGINEERING ====="
@@ -291,30 +410,77 @@ def main():
         df['Time (minutes)']
     )
 
+    df['Density_Temp_Time'] = (
+        df['Composite Density, g/cc']
+        *
+        df['Temperature (Celsius)']
+        *
+        df['Time (minutes)']
+    )
+
+    df['Ramp_Temp'] = (
+        df['Ramp rate, mm/min']
+        *
+        df['Temperature (Celsius)']
+    )
+
+    df['Ramp_Time'] = (
+        df['Ramp rate, mm/min']
+        *
+        df['Time (minutes)']
+    )
+
+    df['Ramp_Temp_Time'] = (
+        df['Ramp rate, mm/min']
+        *
+        df['Temperature (Celsius)']
+        *
+        df['Time (minutes)']
+    )
+
+    df['Section_Modulus'] = (
+        df['B(mm)']
+        *
+        (df['D(mm)'] ** 2)
+    )
+
+    df['Moment_Inertia'] = (
+        df['B(mm)']
+        *
+        (df['D(mm)'] ** 3)
+        / 12
+    )
+
+    df['Slenderness'] = (
+        df['Span Length, mm']
+        /
+        df['D(mm)']
+    )
+
     df['Length_D_squared'] = (
-    df['Span Length, mm']
-    *
-    (df['D(mm)'] ** 2)
+        df['Span Length, mm']
+        *
+        (df['D(mm)'] ** 2)
     )
 
     df['Length_BD2'] = (
-    df['Span Length, mm']
-    *
-    df['B(mm)']
-    *
-    (df['D(mm)'] ** 2)
+        df['Span Length, mm']
+        *
+        df['B(mm)']
+        *
+        (df['D(mm)'] ** 2)
     )
 
     df['Length_over_D'] = (
-    df['Span Length, mm']
-    /
-    df['D(mm)']
+        df['Span Length, mm']
+        /
+        df['D(mm)']
    )
 
     df['Length_over_B'] = (
-    df['Span Length, mm']
-    /
-    df['B(mm)']
+        df['Span Length, mm']
+        /
+        df['B(mm)']
   )
 
     print(
@@ -355,26 +521,15 @@ def main():
 
     }
 
+    os.makedirs(
+        "models",
+        exist_ok=True
+    )
+
     joblib.dump(
        parameter_ranges,
        "models/parameter_ranges.pkl"
     )
-    
-    dataset_info = {
-
-        "total_samples": int(len(df)),
-        "training_samples": int(len(df) * 0.8),
-        "test_samples": int(len(df) * 0.2),
-        "input_features": 6,
-        "output_targets": 2
-
-    }
-
-    joblib.dump(
-        dataset_info,
-        "models/dataset_info.pkl"
-    )
-   
 
     features = [
 
@@ -393,6 +548,18 @@ def main():
     'Inverse_BD2',
     'Density_Temp',
     'Density_Time',
+    'Ramp rate, mm/min',
+    'Bend Type',
+
+    'Density_Temp_Time',
+
+    'Ramp_Temp',
+    'Ramp_Time',
+    'Ramp_Temp_Time',
+
+    'Section_Modulus',
+    'Moment_Inertia',
+    'Slenderness',
 
     'Length_D_squared',
     'Length_BD2',
@@ -400,11 +567,37 @@ def main():
     'Length_over_B'
     ]
 
+    
+    dataset_info = {
+
+        "total_samples": int(len(df)),
+        "training_samples": int(len(df) * 0.8),
+        "test_samples": int(len(df) * 0.2),
+        "input_features": len(features),
+        "output_targets": 1
+
+    }
+
+    joblib.dump(
+        dataset_info,
+        "models/dataset_info.pkl"
+    )
+   
+
+    
     print(
         "\n===== TRAINING STRENGTH MODEL ====="
     )
 
-    X_strength = df[features]
+    features_with_group = (
+        features +
+        ["config_id"]
+    )
+
+    X_strength = df[
+        features_with_group
+    ]
+
 
     y_strength = df['Strength, Mpa']
 

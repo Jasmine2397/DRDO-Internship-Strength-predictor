@@ -67,11 +67,27 @@ def preprocess_data(df):
     joblib.dump(scaler, 'models/scaler.pkl')
 
     # Split
-    X_train, X_test, y_train, y_test = train_test_split(
-        X_scaled,
-        y,
-        test_size=0.2,
-        random_state=42
-    )
+    X_train, X_test, y_train, y_test = from sklearn.model_selection import GroupShuffleSplit
+
+        gss = GroupShuffleSplit(
+            n_splits=1,
+            test_size=0.2,
+            random_state=42
+        )
+
+        train_idx, test_idx = next(
+            gss.split(
+                X_model,
+                y,
+                groups=groups
+            )
+        )
+
+        X_train = X_model.iloc[train_idx]
+        X_test = X_model.iloc[test_idx]
+
+        y_train = y.iloc[train_idx]
+        y_test = y.iloc[test_idx]
+    
 
     return X_train, X_test, y_train, y_test, scaler

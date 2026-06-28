@@ -273,7 +273,7 @@ with tab1:
     st.markdown("### Input Your Test Parameters")
     
     # Input section with cards
-    input_row1 = st.columns(6)
+    input_row1 = st.columns(8)
     
     with input_row1[0]:
         st.markdown("""
@@ -344,6 +344,32 @@ with tab1:
         """, unsafe_allow_html=True)
         density = st.number_input(
             "Composite Density, g/cc", min_value=0.0, max_value=10.0, value=1.85, step=0.01, format="%.3f",
+            label_visibility="collapsed"
+        )
+
+    with input_row1[6]:
+        st.markdown("""
+            <div class='card'>
+                <p style='color: #94a3b8; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px;'>Ramp Rate</p>
+            </div>
+        """, unsafe_allow_html=True)
+
+        ramp_rate = st.selectbox(
+            "Ramp Rate (mm/min)",
+            options=[0.1, 0.5],
+            label_visibility="collapsed"
+        )
+
+    with input_row1[7]:
+        st.markdown("""
+            <div class='card'>
+                <p style='color: #94a3b8; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px;'>Bend Type</p>
+            </div>
+        """, unsafe_allow_html=True)
+
+        bend_type = st.selectbox(
+            "Bend Type",
+            options=[3, 4],
             label_visibility="collapsed"
         )
     
@@ -433,7 +459,9 @@ with tab1:
                     "B(mm)": b_mm,
                     "D(mm)": d_mm,
                     "Span Length, mm": length,
-                    "Composite Density, g/cc": density
+                    "Composite Density, g/cc": density,
+                    "Ramp rate, mm/min": ramp_rate,
+                    "Bend Type": bend_type
            })
                 
                 strength_value = float(prediction.get("Predicted_Strength", 0))
