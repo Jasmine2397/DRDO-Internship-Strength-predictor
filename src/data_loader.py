@@ -108,4 +108,17 @@ def load_data():
         df['Bend Type'].dtype
     )
 
+
+    print("\n===== OPERATING REGIME DISTRIBUTION =====")
+
+    regime_counts = (
+        df.groupby(
+            ["Ramp rate, mm/min", "Bend Type"]
+        )
+        .size()
+        .reset_index(name="Samples")
+    )
+
+    print(regime_counts)
+
     return df

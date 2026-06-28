@@ -21,6 +21,7 @@ import os
 from src.data_loader import load_data
 from src.train import get_models
 from src.feature_analysis import analyze_feature_importance
+from src.residual_analysis import plot_residual_analysis
 
 # =====================================================
 # DATASET AUDIT
@@ -131,6 +132,11 @@ def train_and_evaluate(
 
     groups = X["config_id"]
 
+    # Save operating regime information
+    regime_info = X[
+        ["Ramp rate, mm/min", "Bend Type"]
+    ].copy()
+
     X_model = X.drop(
         columns=["config_id"]
     )
@@ -221,6 +227,9 @@ def train_and_evaluate(
     y_train = y.iloc[train_idx]
     y_test = y.iloc[test_idx]
 
+    # Operating regime information for the holdout set
+    regime_test = regime_info.iloc[test_idx].reset_index(drop=True)
+
     best_model.fit(
         X_train,
         y_train
@@ -258,6 +267,48 @@ def train_and_evaluate(
     print(
         f"MAE : {mae:.4f}"
     )
+
+    plot_residual_analysis(
+        y_test,
+        preds,
+        target_name
+    )
+
+    print("\n===== PERFORMANCE BY OPERATING REGIME =====")
+
+    results = regime_test.copy()
+    results["Actual"] = y_test.reset_index(drop=True)
+    results["Predicted"] = preds
+
+    for (ramp, bend), group in results.groupby(
+        ["Ramp rate, mm/min", "Bend Type"]
+    ):
+
+        r2 = r2_score(
+            group["Actual"],
+            group["Predicted"]
+        )
+
+        rmse = np.sqrt(
+            mean_squared_error(
+                group["Actual"],
+                group["Predicted"]
+            )
+        )
+
+        mae = mean_absolute_error(
+            group["Actual"],
+            group["Predicted"]
+        )
+
+        print(
+            f"Ramp={ramp}, "
+            f"Bend={bend} | "
+            f"Samples={len(group)} | "
+            f"R²={r2*100:.2f}% | "
+            f"RMSE={rmse:.4f} | "
+            f"MAE={mae:.4f}"
+        )
 
     try:
 
